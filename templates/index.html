@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ branding.title|default('Корпоративный портал') }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        :root {
+            --global-button-size: {{ global_scale }}px;
+            --grid-columns: {{ appearance.columns|default(4) }};
+            --grid-gap: {{ appearance.gap|default(20) }}px;
+            --card-border-radius: {{ appearance.borderRadius|default(24) }}px;
+            --btn-logo-scale: {{ appearance.buttonLogoScale|default(50) }}%;
+            --brand-logo-scale: {{ appearance.brandLogoScale|default(60) }}px;
+            --font-family: {{ appearance.fontFamily|default('system-ui') }};
+        }
+        body {
+            --bg-custom: {{ branding.colors.bg|default('#2d2d2d') }};
+            --text-custom: {{ branding.colors.text|default('#e0e0e0') }};
+            --glassBg-custom: {{ branding.colors.glassBg|default('rgba(255,255,255,0.06)') }};
+            --glassBorder-custom: {{ branding.colors.glassBorder|default('rgba(255,255,255,0.1)') }};
+            --cardBg-custom: {{ branding.colors.cardBg|default('rgba(255,255,255,0.08)') }};
+            --cardBorder-custom: {{ branding.colors.cardBorder|default('rgba(255,255,255,0.15)') }};
+            --accent-custom: {{ branding.colors.accent|default('#818cf8') }};
+        }
+        body {
+            background: {% if branding.background.type == 'image' and branding.background.value %}
+                url({{ url_for('static', filename='uploads/' ~ branding.background.value) }}) center/cover no-repeat fixed;
+            {% else %}
+                {{ branding.background.value|default('radial-gradient(circle at top, #2d2d2d, #1a1a1a)') }};
+            {% endif %}
+            opacity: {{ branding.background.opacity|default(1) }};
+        }
+        .glass-panel {
+            background: var(--glassBg-custom);
+            border: 1px solid var(--glassBorder-custom);
+        }
+        .glass-button-card {
+            background: var(--cardBg-custom);
+            border: 1px solid var(--cardBorder-custom);
+        }
+        .glass-button-card:hover {
+            background: rgba(255,255,255,0.12);
+            border-color: var(--accent-custom);
+            box-shadow: 0 0 15px var(--accent-custom);
+        }
+        body { color: var(--text-custom); }
+        .brand-title {
+            background: linear-gradient(135deg, var(--text-custom), var(--accent-custom));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .brand-header.left { flex-direction: row; align-items: center; }
+        .brand-header.right { flex-direction: row-reverse; align-items: center; }
+        .brand-header.top { flex-direction: column-reverse; align-items: center; }
+        .brand-header.bottom { flex-direction: column; align-items: center; }
+    </style>
+</head>
+<body class="main-page {{ branding.theme|default('dark') }}-theme" style="font-family: var(--font-family);">
+    <div class="glass-panel main-panel">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="brand-header {{ appearance.brandLogoPosition|default('bottom') }}">
+                {% if branding.logo %}
+                <img src="{{ url_for('static', filename='uploads/' ~ branding.logo) }}" alt="Logo" class="brand-logo" style="max-height: var(--brand-logo-scale);">
+                {% endif %}
+                <h1 class="brand-title">{{ branding.title|default('Ресурсы компании') }}</h1>
+            </div>
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <span style="color: var(--text-custom);">{{ current_username }}</span>
+                <div class="settings-menu">
+                    <div class="settings-btn" id="settings-btn">
+                        <span class="bar"></span>
+                        <span class="bar"></span>
+                        <span class="bar"></span>
+                    </div>
+                    <div class="settings-dropdown" id="settings-dropdown" style="display:none;">
+                        <a href="http://127.0.0.1:5001" target="_blank">Админка</a>
+                        <a href="#" id="export-btn">Экспорт</a>
+                        <a href="#" id="import-btn">Импорт</a>
+                        <a href="/logout">Выйти</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tabs-wrapper">
+            <div class="tabs-nav" id="tabs-nav">
+                {% for tab in tabs %}
+                <button class="tab-btn {% if loop.first %}active{% endif %}" data-tab-id="{{ tab.id }}">
+                    {% if tab.image %}<img src="{{ url_for('static', filename='uploads/' ~ tab.image) }}" class="tab-icon">{% endif %}
+                    <span>{{ tab.name }}</span>
+                </button>
+                {% endfor %}
+            </div>
+
+            <div class="tabs-content">
+                {% for tab in tabs %}
+                <div class="tab-panel {% if loop.first %}active{% endif %}" data-tab="{{ tab.id }}">
+                    <div class="button-grid {% if appearance.gapAuto %}auto-gap{% endif %}" id="grid-{{ tab.id }}">
+                        {% for btn in tab.buttons %}
+                        <a href="{{ btn.url }}" target="_blank" rel="noopener" class="glass-button-card"
+                           style="width: var(--global-button-size); height: var(--global-button-size);"
+                           data-id="{{ btn.id }}" data-tab="{{ tab.id }}">
+                            <img src="{{ url_for('static', filename='uploads/' ~ btn.logo) }}" alt="{{ btn.name }}" class="btn-logo" style="width: var(--btn-logo-scale);">
+                            <span class="btn-name">{{ btn.name }}</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальные окна экспорта/импорта (как раньше) -->
+    <div id="export-modal" class="modal" style="display:none;">
+        <div class="modal-content glass-card">
+            <h3>Экспорт вкладок</h3>
+            <div id="export-tab-list"></div>
+            <button id="do-export" class="action-btn add-btn">Скачать JSON</button>
+            <button class="close-modal action-btn">Отмена</button>
+        </div>
+    </div>
+
+    <div id="import-modal" class="modal" style="display:none;">
+        <div class="modal-content glass-card">
+            <h3>Импорт вкладок</h3>
+            <input type="file" id="import-file" accept=".json">
+            <button id="do-import" class="action-btn add-btn">Загрузить</button>
+            <button class="close-modal action-btn">Отмена</button>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const tabsNav = document.getElementById('tabs-nav');
+            const tabPanels = document.querySelectorAll('.tab-panel');
+            if (tabsNav) {
+                tabsNav.addEventListener('click', (e) => {
+                    const btn = e.target.closest('.tab-btn');
+                    if (!btn) return;
+                    const tabId = btn.dataset.tabId;
+                    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    tabPanels.forEach(panel => panel.classList.toggle('active', panel.dataset.tab === tabId));
+                });
+            }
+
+            const dragEnabled = {{ appearance.dragEnabled|default(True)|tojson }};
+            tabPanels.forEach(panel => {
+                const grid = panel.querySelector('.button-grid');
+                const tabId = panel.dataset.tab;
+                if (grid && dragEnabled) {
+                    new Sortable(grid, {
+                        animation: 200,
+                        ghostClass: 'sortable-ghost',
+                        group: 'shared',
+                        onEnd: function() {
+                            const order = [];
+                            grid.querySelectorAll('.glass-button-card').forEach(card => order.push(parseInt(card.dataset.id)));
+                            fetch(`/admin/buttons/reorder/${tabId}`, {
+                                method: 'POST',
+                                headers: {'Content-Type': 'application/json'},
+                                body: JSON.stringify({order})
+                            });
+                        }
+                    });
+                }
+            });
+
+            const settingsBtn = document.getElementById('settings-btn');
+            const dropdown = document.getElementById('settings-dropdown');
+            settingsBtn.addEventListener('click', () => {
+                dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+            });
+
+            document.getElementById('export-btn')?.addEventListener('click', async function(e) {
+                e.preventDefault();
+                const resp = await fetch('/api/export');
+                const data = await resp.json();
+                const listDiv = document.getElementById('export-tab-list');
+                listDiv.innerHTML = '';
+                data.tabs.forEach(tab => {
+                    listDiv.innerHTML += `<label><input type="checkbox" value="${tab.id}" checked> ${tab.name}</label><br>`;
+                });
+                document.getElementById('export-modal').style.display = 'flex';
+            });
+            document.getElementById('do-export')?.addEventListener('click', function() {
+                const checkboxes = document.querySelectorAll('#export-tab-list input[type="checkbox"]:checked');
+                const ids = Array.from(checkboxes).map(cb => cb.value).join(',');
+                window.location.href = `/api/export?tabs=${ids}`;
+            });
+
+            document.getElementById('import-btn')?.addEventListener('click', function(e) {
+                e.preventDefault();
+                document.getElementById('import-modal').style.display = 'flex';
+            });
+            document.getElementById('do-import')?.addEventListener('click', async function() {
+                const fileInput = document.getElementById('import-file');
+                const file = fileInput.files[0];
+                if (!file) return alert('Выберите файл');
+                const formData = new FormData();
+                formData.append('file', file);
+                const resp = await fetch('/api/import', { method: 'POST', body: formData });
+                if (resp.ok) {
+                    alert('Импорт выполнен');
+                    location.reload();
+                } else {
+                    alert('Ошибка импорта');
+                }
+            });
+
+            document.querySelectorAll('.close-modal').forEach(btn => {
+                btn.addEventListener('click', () => btn.closest('.modal').style.display = 'none');
+            });
+        });
+    </script>
+</body>
+</html>

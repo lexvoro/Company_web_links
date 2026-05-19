@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ t.login }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body class="login-page dark-theme">
+    <div class="glass-panel" style="max-width:400px; margin:auto;">
+        <div style="display: flex; justify-content: flex-end; margin-bottom: 1rem;">
+            <select id="lang-select" class="action-btn">
+                <option value="ru" {% if lang == 'ru' %}selected{% endif %}>Русский</option>
+                <option value="en" {% if lang == 'en' %}selected{% endif %}>English</option>
+                <option value="de" {% if lang == 'de' %}selected{% endif %}>Deutsch</option>
+                <option value="es" {% if lang == 'es' %}selected{% endif %}>Español</option>
+                <option value="fr" {% if lang == 'fr' %}selected{% endif %}>Français</option>
+                <option value="zh" {% if lang == 'zh' %}selected{% endif %}>中文</option>
+            </select>
+        </div>
+        <h2>{{ t.login }}</h2>
+        {% if error %}<p style="color:red; text-align:center;">{{ error }}</p>{% endif %}
+        <form method="post">
+            <div class="input-group">
+                <label>{{ t.username }}</label>
+                <input type="text" name="username" required>
+            </div>
+            <div class="input-group">
+                <label>{{ t.password }}</label>
+                <input type="password" name="password" required>
+            </div>
+            <button type="submit" class="action-btn add-btn" style="width:100%;">{{ t.login_button }}</button>
+        </form>
+    </div>
+    <script>
+        document.getElementById('lang-select').addEventListener('change', function() {
+            document.cookie = 'lang=' + this.value + ';path=/;max-age=31536000';
+            location.reload();
+        });
+    </script>
+</body>
+</html>

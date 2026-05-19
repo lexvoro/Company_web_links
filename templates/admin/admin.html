@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ t.admin_panel }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <style>
+        .admin-tabs-nav { display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
+        .admin-tab-btn {
+            background: var(--card-bg, rgba(255,255,255,0.08));
+            border: 1px solid var(--card-border, rgba(255,255,255,0.15));
+            padding: 0.7rem 2rem; border-radius: 16px; cursor: pointer;
+            font-size: 1rem; color: var(--text-color); transition: 0.2s;
+        }
+        .admin-tab-btn.active {
+            background: var(--btn-hover-bg, rgba(255,255,255,0.2));
+            border-color: var(--accent-custom, #818cf8);
+            box-shadow: 0 0 12px rgba(129,140,248,0.3);
+        }
+        .admin-tab-panel { display: none; }
+        .admin-tab-panel.active { display: block; }
+        .user-item {
+            display: flex; align-items: center; gap: 1rem; padding: 0.75rem;
+            background: var(--card-bg); border: 1px solid var(--card-border);
+            border-radius: 12px; margin-bottom: 0.5rem;
+        }
+        .user-item span { flex: 1; }
+        .color-row { display: flex; gap: 1rem; flex-wrap: wrap; }
+        .color-field { flex: 1; min-width: 120px; }
+        .color-field input { width: 100%; }
+        .tab-edit-form, .btn-edit-form {
+            display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;
+        }
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); display: flex; justify-content: center;
+            align-items: center; z-index: 1000;
+        }
+        .modal-content {
+            background: var(--glass-bg); backdrop-filter: blur(14px);
+            border: 1px solid var(--glass-border); border-radius: 20px;
+            padding: 1.5rem; width: 90%; max-width: 400px;
+        }
+    </style>
+</head>
+<body class="admin-page dark-theme">
+    <div class="glass-panel admin-panel">
+        <!-- Верхняя панель: имя пользователя, язык, выход -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 1rem;">
+            <div style="display:flex; align-items:center; gap:1rem;">
+                <strong>{{ current_user.username }}</strong>
+                <span class="badge">{% if current_user.role == 'admin' %}{{ t.admin_role }}{% else %}{{ t.user_role }}{% endif %}</span>
+            </div>
+            <div style="display:flex; gap:1rem; align-items:center;">
+                <select id="lang-select" class="action-btn">
+                    <option value="ru" {% if lang == 'ru' %}selected{% endif %}>Русский</option>
+                    <option value="en" {% if lang == 'en' %}selected{% endif %}>English</option>
+                    <option value="de" {% if lang == 'de' %}selected{% endif %}>Deutsch</option>
+                    <option value="es" {% if lang == 'es' %}selected{% endif %}>Español</option>
+                    <option value="fr" {% if lang == 'fr' %}selected{% endif %}>Français</option>
+                    <option value="zh" {% if lang == 'zh' %}selected{% endif %}>中文</option>
+                </select>
+                <a href="/logout" class="action-btn">{{ t.logout }}</a>
+            </div>
+        </div>
+
+        <!-- Табы админки -->
+        <div class="admin-tabs-nav">
+            <button class="admin-tab-btn active" data-admin-tab="content">{{ t.content }}</button>
+            <button class="admin-tab-btn" data-admin-tab="design">{{ t.design }}</button>
+            {% if current_user.role == 'admin' %}
+            <button class="admin-tab-btn" data-admin-tab="users">{{ t.users }}</button>
+            {% endif %}
+        </div>
+
+        <!-- ======================== КОНТЕНТ ======================== -->
+        <div class="admin-tab-panel active" id="admin-tab-content">
+            <!-- Добавление кнопки -->
+            <div class="glass-card">
+                <h2>{{ t.add_button }}</h2>
+                <form id="add-button-form" enctype="multipart/form-data">
+                    <div class="input-group"><label>{{ t.button_name }}</label><input type="text" name="name" required></div>
+                    <div class="input-group"><label>{{ t.button_url }}</label><input type="url" name="url" required></div>
+                    <div class="input-group"><label>{{ t.logo }}</label><input type="file" name="logo" accept=".png,.jpg,.svg,.webp" required></div>
+                    <div class="input-group"><label>{{ t.tab }}</label>
+                        <select name="tab_id">
+                            {% for tab in tabs %}<option value="{{ tab.id }}" {% if tab.id == 1 %}selected{% endif %}>{{ tab.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="action-btn add-btn">{{ t.add_button }}</button>
+                </form>
+            </div>
+
+            <!-- Список вкладок и кнопок -->
+            <div class="glass-card">
+                <h2>{{ t.tab }}</h2>
+                <div id="tabs-container">
+                    {% for tab in tabs %}
+                    <div class="tab-admin-item" data-tab-id="{{ tab.id }}">
+                        <div class="tab-header">
+                            <div class="tab-display">
+                                {% if tab.image %}<img src="{{ url_for('static', filename='uploads/' ~ tab.image) }}" class="tab-thumb">{% endif %}
+                                <span class="tab-name">{{ tab.name }}</span>
+                            </div>
+                            <div class="tab-edit-form" style="display:none;">
+                                <input type="text" class="tab-edit-name" value="{{ tab.name }}">
+                                <input type="file" class="tab-edit-image" accept=".png,.jpg,.svg,.webp">
+                                <button class="action-btn tab-save-btn">{{ t.save }}</button>
+                                <button class="action-btn tab-cancel-btn">{{ t.cancel }}</button>
+                            </div>
+                            <div class="tab-actions">
+                                <button class="action-btn edit-tab-btn" data-tab-id="{{ tab.id }}">{{ t.edit }}</button>
+                                <button class="action-btn delete-tab-btn" data-tab-id="{{ tab.id }}">{{ t.delete }}</button>
+                            </div>
+                        </div>
+                        <div class="tab-buttons-list">
+                            <strong>{{ t.button_name }} ({{ tab.buttons|length }}):</strong>
+                            {% for btn in tab.buttons %}
+                            <div class="btn-item" data-btn-id="{{ btn.id }}">
+                                <div class="btn-display" style="display:flex; align-items:center; gap:0.5rem;">
+                                    <img src="{{ url_for('static', filename='uploads/' ~ btn.logo) }}" width="30">
+                                    <span>{{ btn.name }} <small>({{ btn.url }})</small></span>
+                                </div>
+                                <div class="btn-edit-form" style="display:none;">
+                                    <input type="text" class="btn-edit-name" value="{{ btn.name }}">
+                                    <input type="url" class="btn-edit-url" value="{{ btn.url }}">
+                                    <input type="file" class="btn-edit-logo" accept=".png,.jpg,.svg,.webp">
+                                    <button class="action-btn btn-save-btn">{{ t.save }}</button>
+                                    <button class="action-btn btn-cancel-btn">{{ t.cancel }}</button>
+                                </div>
+                                <div class="btn-controls" style="display:flex; gap:0.3rem; align-items:center;">
+                                    <select class="move-btn-select" data-btn-id="{{ btn.id }}" style="width:auto; padding:0.3rem;">
+                                        <option value="">{{ t.move_to }}</option>
+                                        {% for ttab in tabs %}{% if ttab.id != tab.id %}<option value="{{ ttab.id }}">{{ ttab.name }}</option>{% endif %}{% endfor %}
+                                    </select>
+                                    <button class="action-btn edit-btn-global" data-btn-id="{{ btn.id }}">{{ t.edit }}</button>
+                                    <button class="action-btn delete-btn-global" data-btn-id="{{ btn.id }}">{{ t.delete }}</button>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <button id="add-tab-btn" class="action-btn add-btn" style="margin-top:0.5rem;">{{ t.add_tab }}</button>
+            </div>
+        </div>
+
+        <!-- ======================== ОФОРМЛЕНИЕ ======================== -->
+        <div class="admin-tab-panel" id="admin-tab-design">
+            <!-- Брендирование -->
+            <div class="glass-card">
+                <h2>{{ t.branding }}</h2>
+                <form id="branding-form" enctype="multipart/form-data">
+                    <div class="input-group"><label>{{ t.company_logo }}</label><input type="file" name="logo" accept=".png,.jpg,.svg,.webp">{% if branding.logo %}<img src="{{ url_for('static', filename='uploads/' ~ branding.logo) }}" class="current-brand-logo" style="max-height:50px; margin-top:0.5rem;">{% endif %}</div>
+                    <div class="input-group"><label>{{ t.title }}</label><input type="text" name="title" value="{{ branding.title }}"></div>
+                    <!-- Новое поле положения заголовка -->
+                    <div class="input-group"><label>{{ t.brand_logo_position }}</label>
+                        <select name="brand_logo_position">
+                            <option value="left" {% if appearance.brandLogoPosition == 'left' %}selected{% endif %}>{{ t.left }}</option>
+                            <option value="right" {% if appearance.brandLogoPosition == 'right' %}selected{% endif %}>{{ t.right }}</option>
+                            <option value="top" {% if appearance.brandLogoPosition == 'top' %}selected{% endif %}>{{ t.top }}</option>
+                            <option value="bottom" {% if appearance.brandLogoPosition == 'bottom' or not appearance.brandLogoPosition %}selected{% endif %}>{{ t.bottom }}</option>
+                        </select>
+                    </div>
+                    <div class="input-group"><label>{{ t.theme }}</label><select name="theme"><option value="dark" {% if branding.theme=='dark' %}selected{% endif %}>{{ t.dark }}</option><option value="light" {% if branding.theme=='light' %}selected{% endif %}>{{ t.light }}</option></select></div>
+
+                    <h3>{{ t.background }}</h3>
+                    <div class="input-group"><label>{{ t.bg_type }}</label><select name="bg_type" id="bg-type"><option value="gradient" {% if branding.background.type=='gradient' %}selected{% endif %}>{{ t.gradient }}</option><option value="pattern" {% if branding.background.type=='pattern' %}selected{% endif %}>{{ t.pattern }}</option><option value="image" {% if branding.background.type=='image' %}selected{% endif %}>{{ t.image }}</option></select></div>
+                    <div class="input-group" id="bg-value-group"><label id="bg-value-label">CSS</label><input type="text" name="bg_value" value="{{ branding.background.value }}"></div>
+                    <div class="input-group" id="bg-image-group" style="display:none;"><label>{{ t.image }}</label><input type="file" name="bg_image" accept=".png,.jpg,.svg,.webp">{% if branding.background.type=='image' and branding.background.value %}<img src="{{ url_for('static', filename='uploads/' ~ branding.background.value) }}" style="max-height:50px;">{% endif %}</div>
+                    <div class="input-group"><label>{{ t.opacity }}</label><input type="range" name="bg_opacity" min="0" max="1" step="0.1" value="{{ branding.background.opacity }}"></div>
+
+                    <h3>{{ t.colors }}</h3>
+                    <div class="color-row">
+                        <div class="color-field"><label>{{ t.bg_color }}</label><input type="color" name="color_bg" value="{{ branding.colors.bg }}"></div>
+                        <div class="color-field"><label>{{ t.text_color }}</label><input type="color" name="color_text" value="{{ branding.colors.text }}"></div>
+                        <div class="color-field"><label>{{ t.glass_bg }}</label><input type="text" name="color_glassBg" value="{{ branding.colors.glassBg }}"></div>
+                    </div>
+                    <div class="color-row">
+                        <div class="color-field"><label>{{ t.glass_border }}</label><input type="text" name="color_glassBorder" value="{{ branding.colors.glassBorder }}"></div>
+                        <div class="color-field"><label>{{ t.card_bg }}</label><input type="text" name="color_cardBg" value="{{ branding.colors.cardBg }}"></div>
+                        <div class="color-field"><label>{{ t.card_border }}</label><input type="text" name="color_cardBorder" value="{{ branding.colors.cardBorder }}"></div>
+                    </div>
+                    <div class="color-row">
+                        <div class="color-field"><label>{{ t.accent }}</label><input type="color" name="color_accent" value="{{ branding.colors.accent }}"></div>
+                    </div>
+                    <button type="submit" class="action-btn add-btn" style="margin-top:1rem;">{{ t.save }}</button>
+                </form>
+            </div>
+
+            <!-- Внешний вид -->
+            <div class="glass-card">
+                <h2>{{ t.appearance }}</h2>
+                <div class="input-group"><label>{{ t.font }}</label><select id="appearance-font"><option value="system-ui" {% if appearance.fontFamily=='system-ui' %}selected{% endif %}>Системный</option><option value="'Inter', sans-serif" {% if appearance.fontFamily=="'Inter', sans-serif" %}selected{% endif %}>Inter</option><option value="'Roboto', sans-serif" {% if appearance.fontFamily=="'Roboto', sans-serif" %}selected{% endif %}>Roboto</option><option value="'SF Pro Display', -apple-system, sans-serif" {% if appearance.fontFamily=="'SF Pro Display', -apple-system, sans-serif" %}selected{% endif %}>SF Pro</option><option value="'Helvetica Neue', sans-serif" {% if appearance.fontFamily=="'Helvetica Neue', sans-serif" %}selected{% endif %}>Helvetica Neue</option></select></div>
+                <div class="input-group"><label>{{ t.columns }}</label><input type="number" id="appearance-columns" min="1" max="8" value="{{ appearance.columns }}"></div>
+                <div class="input-group"><label>{{ t.gap }}</label><input type="number" id="appearance-gap" min="0" max="60" value="{{ appearance.gap }}"></div>
+                <div class="input-group"><label>{{ t.auto_gap }}</label><input type="checkbox" id="appearance-gap-auto" {% if appearance.gapAuto %}checked{% endif %}></div>
+                <div class="input-group"><label>{{ t.border_radius }}</label><input type="number" id="appearance-radius" min="0" max="40" value="{{ appearance.borderRadius }}"></div>
+                <div class="input-group"><label>{{ t.button_logo_scale }}</label><input type="range" id="appearance-btn-logo-scale" min="20" max="100" value="{{ appearance.buttonLogoScale }}" step="1"><span id="btn-logo-scale-value">{{ appearance.buttonLogoScale }}%</span></div>
+                <div class="input-group"><label>{{ t.brand_logo_scale }}</label><input type="number" id="appearance-brand-logo-scale" min="20" max="200" value="{{ appearance.brandLogoScale }}"></div>
+                <div class="input-group"><label>{{ t.brand_logo_position }}</label>
+                    <select id="appearance-brand-logo-position">
+                        <option value="left" {% if appearance.brandLogoPosition == 'left' %}selected{% endif %}>{{ t.left }}</option>
+                        <option value="right" {% if appearance.brandLogoPosition == 'right' %}selected{% endif %}>{{ t.right }}</option>
+                        <option value="top" {% if appearance.brandLogoPosition == 'top' %}selected{% endif %}>{{ t.top }}</option>
+                        <option value="bottom" {% if appearance.brandLogoPosition == 'bottom' or not appearance.brandLogoPosition %}selected{% endif %}>{{ t.bottom }}</option>
+                    </select>
+                </div>
+                <div class="input-group"><label>{{ t.drag }}</label><input type="checkbox" id="appearance-drag" {% if appearance.dragEnabled %}checked{% endif %}></div>
+                <button id="save-appearance" class="action-btn add-btn">{{ t.save }}</button>
+            </div>
+
+            <!-- Масштаб -->
+            <div class="glass-card">
+                <h2>{{ t.scale }}</h2>
+                <input type="range" id="global-scale" min="80" max="200" value="{{ global_scale }}" step="1">
+                <span id="scale-value">{{ global_scale }}px</span>
+            </div>
+        </div>
+
+        <!-- ======================== ПОЛЬЗОВАТЕЛИ (только админ) ======================== -->
+        {% if current_user.role == 'admin' %}
+        <div class="admin-tab-panel" id="admin-tab-users">
+            <div class="glass-card">
+                <h2>{{ t.user_management }}</h2>
+                <button id="add-user-btn" class="action-btn add-btn">{{ t.add_user }}</button>
+                <div id="users-list">
+                    {% for u in users %}
+                    <div class="user-item" data-user-id="{{ u.id }}">
+                        <span>{{ u.username }} ({% if u.role == 'admin' %}{{ t.admin_role }}{% else %}{{ t.user_role }}{% endif %})</span>
+                        <button class="action-btn edit-user-btn" data-user-id="{{ u.id }}">{{ t.edit }}</button>
+                        <button class="action-btn delete-user-btn" data-user-id="{{ u.id }}">{{ t.delete }}</button>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Модальное окно для создания/редактирования пользователя -->
+    <div id="user-modal" class="modal" style="display:none;">
+        <div class="modal-content glass-card">
+            <h3 id="user-modal-title">{{ t.create_user_title }}</h3>
+            <div class="input-group"><label>{{ t.username }}</label><input type="text" id="user-username" required></div>
+            <div class="input-group"><label>{{ t.password }}</label><input type="password" id="user-password"></div>
+            <div class="input-group"><label>{{ t.language }}</label><select id="user-language"><option value="ru">Русский</option><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="zh">中文</option></select></div>
+            <div id="user-role-display" style="display:none;"><label>{{ t.role }}: <span id="user-role-text"></span></label></div>
+            <button id="user-save-btn" class="action-btn add-btn">{{ t.save }}</button>
+            <button class="close-modal action-btn">{{ t.cancel }}</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно для создания новой вкладки -->
+    <div id="tab-modal" class="modal" style="display:none;">
+        <div class="modal-content glass-card">
+            <h3>{{ t.create_tab_title }}</h3>
+            <div class="input-group"><label>{{ t.tab_name }}</label><input type="text" id="tab-name" required></div>
+            <div class="input-group"><label>{{ t.tab_image }}</label><input type="file" id="tab-image" accept=".png,.jpg,.svg,.webp"></div>
+            <button id="tab-save-btn" class="action-btn add-btn">{{ t.save }}</button>
+            <button class="close-modal action-btn">{{ t.cancel }}</button>
+        </div>
+    </div>
+
+    <!-- Дебаг-панель -->
+    <div class="debug-panel" id="debug-panel">
+        <div class="debug-header"><span>Debug</span><button id="debug-toggle">–</button></div>
+        <div class="debug-log" id="debug-log"></div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    <script>
+        window.t = {{ t | tojson }};
+        // Переключение языка
+        document.getElementById('lang-select').addEventListener('change', async function() {
+            await fetch('/set_language', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({lang: this.value}) });
+            location.reload();
+        });
+
+        // Переключение табов админки
+        document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.admin-tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                document.querySelectorAll('.admin-tab-panel').forEach(p => p.classList.remove('active'));
+                document.getElementById('admin-tab-' + btn.dataset.adminTab).classList.add('active');
+            });
+        });
+
+        // Логика полей фона
+        const bgTypeSelect = document.getElementById('bg-type');
+        const bgValueGroup = document.getElementById('bg-value-group');
+        const bgImageGroup = document.getElementById('bg-image-group');
+        function updateBgFields() {
+            if (bgTypeSelect.value === 'image') {
+                bgValueGroup.style.display = 'none';
+                bgImageGroup.style.display = 'block';
+            } else {
+                bgImageGroup.style.display = 'none';
+                bgValueGroup.style.display = 'block';
+            }
+        }
+        bgTypeSelect?.addEventListener('change', updateBgFields);
+        updateBgFields();
+
+        // Модальное окно создания вкладки
+        const tabModal = document.getElementById('tab-modal');
+        const tabSaveBtn = document.getElementById('tab-save-btn');
+        document.getElementById('add-tab-btn')?.addEventListener('click', () => {
+            tabModal.style.display = 'flex';
+            document.getElementById('tab-name').value = '';
+            document.getElementById('tab-image').value = '';
+        });
+        tabSaveBtn.addEventListener('click', async () => {
+            const name = document.getElementById('tab-name').value.trim();
+            if (!name) { alert('Введите название вкладки'); return; }
+            const formData = new FormData();
+            formData.append('name', name);
+            const imageInput = document.getElementById('tab-image');
+            if (imageInput.files[0]) formData.append('image', imageInput.files[0]);
+            const res = await fetch('/admin/tabs', { method: 'POST', body: formData });
+            if (res.status === 401) { window.location.href = '/login'; return; }
+            if (!res.ok) { alert('Ошибка создания вкладки'); return; }
+            tabModal.style.display = 'none';
+            location.reload();
+        });
+
+        // Модальное окно пользователя
+        const userModal = document.getElementById('user-modal');
+        const userModalTitle = document.getElementById('user-modal-title');
+        const userUsername = document.getElementById('user-username');
+        const userPassword = document.getElementById('user-password');
+        const userLanguage = document.getElementById('user-language');
+        const userRoleDisplay = document.getElementById('user-role-display');
+        const userRoleText = document.getElementById('user-role-text');
+        const userSaveBtn = document.getElementById('user-save-btn');
+        let editUserId = null;
+
+        function openUserModal(title, username = '', language = 'ru', role = null, userId = null) {
+            userModal.style.display = 'flex';
+            userModalTitle.textContent = title;
+            userUsername.value = username;
+            userPassword.value = '';
+            userLanguage.value = language;
+            if (role) {
+                userRoleDisplay.style.display = 'block';
+                userRoleText.textContent = role === 'admin' ? window.t.admin_role : window.t.user_role;
+            } else {
+                userRoleDisplay.style.display = 'none';
+            }
+            userPassword.required = !userId;
+            editUserId = userId;
+        }
+
+        document.getElementById('add-user-btn')?.addEventListener('click', () => {
+            openUserModal(window.t.create_user_title);
+        });
+
+        document.querySelectorAll('.edit-user-btn').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                const userId = this.dataset.userId;
+                const users = {{ users | tojson }};
+                const user = users.find(u => u.id == userId);
+                if (user) {
+                    openUserModal(window.t.edit_user_title, user.username, user.language, user.role, userId);
+                }
+            });
+        });
+
+        userSaveBtn.addEventListener('click', async () => {
+            const username = userUsername.value.trim();
+            const password = userPassword.value;
+            const language = userLanguage.value;
+            if (!username || (!editUserId && !password)) {
+                alert(window.t.username + ' ' + window.t.password + ' обязательны');
+                return;
+            }
+            const body = { username, password, language };
+            if (editUserId) {
+                if (!password) delete body.password;
+                const res = await fetch(`/admin/users/${editUserId}`, { method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+                if (res.status === 401) { window.location.href = '/login'; return; }
+                if (res.ok) { userModal.style.display = 'none'; location.reload(); }
+                else alert('Ошибка обновления');
+            } else {
+                const res = await fetch('/admin/users', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+                if (res.status === 401) { window.location.href = '/login'; return; }
+                if (res.ok) { userModal.style.display = 'none'; location.reload(); }
+                else alert('Ошибка создания');
+            }
+        });
+
+        // Закрытие всех модалок
+        document.querySelectorAll('.close-modal').forEach(btn => {
+            btn.addEventListener('click', () => btn.closest('.modal').style.display = 'none');
+        });
+
+        // Удаление пользователя
+        document.querySelectorAll('.delete-user-btn').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                if (!confirm(window.t.confirm_delete)) return;
+                const res = await fetch(`/admin/users/${this.dataset.userId}`, { method: 'DELETE' });
+                if (res.status === 401) { window.location.href = '/login'; return; }
+                location.reload();
+            });
+        });
+    </script>
+</body>
+</html>
